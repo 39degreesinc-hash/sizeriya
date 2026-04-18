@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🍝 サイゼメニュージェネレーター</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green-dark: #2E7D32;
+      --green-mid: #388E3C;
+      --green-light: #66BB6A;
+      --green-pale: #F1F8E9;
+      --yellow: #FFD600;
+      --text: #1B5E20;
+    }
+
+    body {
+      font-family: 'Hiragino Maru Gothic Pro', 'BIZ UDGothic', 'Noto Sans JP', sans-serif;
+      background: var(--green-pale);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--green-dark);
+      color: white;
+      text-align: center;
+      padding: 20px 16px;
+    }
+    header h1 { font-size: 1.6rem; font-weight: bold; }
+    header p  { font-size: 0.8rem; opacity: 0.8; margin-top: 4px; }
+
+    .container { max-width: 800px; margin: 0 auto; padding: 24px 16px 48px; }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ─── 食材選択 ─── */
+    .category { margin-bottom: 22px; }
+    .category-title {
+      font-size: 1rem; font-weight: bold; color: var(--green-dark);
+      margin-bottom: 10px; padding-left: 10px;
+      border-left: 4px solid var(--green-light);
+    }
+    .ingredients-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ingredient-chip {
+      background: white; border: 2px solid #C8E6C9; border-radius: 20px;
+      padding: 7px 16px; cursor: pointer; font-size: 0.88rem;
+      transition: all 0.15s; user-select: none;
+    }
+    .ingredient-chip:hover { border-color: var(--green-light); background: #E8F5E9; }
+    .ingredient-chip.selected { background: var(--green-dark); border-color: var(--green-dark); color: white; }
+
+    .selected-count { text-align: center; font-size: 0.88rem; color: var(--green-mid); margin-top: 10px; min-height: 20px; }
+
+    /* ─── ボタン ─── */
+    .btn {
+      border: none; border-radius: 50px; padding: 14px 28px;
+      font-size: 1rem; font-weight: bold; cursor: pointer;
+      transition: all 0.2s; font-family: inherit;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--green-dark); color: white; }
+    .btn-primary:hover { background: var(--green-mid); transform: translateY(-2px); }
+    .btn-random { background: var(--yellow); color: var(--text); }
+    .btn-random:hover { background: #FFC107; transform: translateY(-2px); }
+    .btn-secondary { background: white; color: var(--green-dark); border: 2px solid var(--green-dark); }
+    .btn-secondary:hover { background: var(--green-pale); }
+    .action-bar { display: flex; gap: 12px; justify-content: center; margin-top: 24px; flex-wrap: wrap; }
+
+    /* ─── ローディング ─── */
+    .loading { text-align: center; padding: 60px 20px; }
+    .loading-emoji {
+      font-size: 3.5rem; display: block; margin: 0 auto 20px;
+      animation: bounce 0.7s ease-in-out infinite alternate;
+    }
+    .loading p { color: var(--green-mid); font-size: 1.1rem; }
+    .loading-step { font-size: 0.82rem; color: #aaa; margin-top: 10px; min-height: 20px; }
+    @keyframes bounce {
+      from { transform: translateY(0); }
+      to   { transform: translateY(-12px); }
+    }
+
+    /* ─── 結果カード ─── */
+    .result-card {
+      background: white; border-radius: 24px;
+      padding: 28px 28px 20px; text-align: center;
+      box-shadow: 0 6px 24px rgba(46, 125, 50, 0.15);
+      margin: 16px 0 20px;
+    }
+    .result-image {
+      width: 100%; max-width: 400px; aspect-ratio: 1/1;
+      border-radius: 16px; object-fit: cover;
+      margin: 0 auto 20px; display: block;
+      background: var(--green-pale);
+    }
+    .result-image-placeholder {
+      width: 100%; max-width: 400px; aspect-ratio: 1/1;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%);
+      margin: 0 auto 20px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 5rem; letter-spacing: 6px;
+    }
+    .result-name { font-size: 1.9rem; font-weight: bold; color: var(--green-dark); margin-bottom: 8px; }
+    .result-catchphrase { font-size: 0.95rem; color: var(--green-light); margin-bottom: 16px; font-style: italic; }
+    .result-description { font-size: 0.93rem; line-height: 1.8; color: #555; margin-bottom: 20px; text-align: left; }
+    .result-ingredients { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 16px; }
+    .ingredient-tag {
+      background: var(--green-pale); border: 1px solid #A5D6A7;
+      border-radius: 12px; padding: 4px 12px;
+      font-size: 0.82rem; color: var(--green-dark);
+    }
+    .result-footer { font-size: 0.72rem; color: #bbb; margin-top: 8px; }
+
+    /* ─── シェアボタン ─── */
+    .share-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .share-btn {
+      border: none; border-radius: 50px; padding: 11px 20px;
+      font-weight: bold; cursor: pointer; font-size: 0.88rem;
+      font-family: inherit; transition: all 0.2s;
+    }
+    .share-btn:hover { transform: translateY(-2px); opacity: 0.9; }
+    .share-btn:active { transform: scale(0.97); }
+    .btn-x { background: #000; color: white; }
+    .btn-instagram {
+      background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+      color: white;
+    }
+    .btn-download { background: var(--green-light); color: white; }
+
+    /* ─── トースト ─── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #333; color: white; padding: 12px 24px;
+      border-radius: 50px; font-size: 0.88rem; display: none; z-index: 200;
+      white-space: nowrap; max-width: 90vw; text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      header h1 { font-size: 1.2rem; }
+      .result-name { font-size: 1.5rem; }
+      .result-card { padding: 20px 16px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍝 サイゼメニュージェネレーター</h1>
+  <p>食材を選んで、ありそうでない新メニューを爆誕させよう</p>
+</header>
+
+<div class="container">
+
+  <!-- 食材選択画面 -->
+  <div id="screen-select" class="screen active">
+    <div id="ingredients-container"></div>
+    <p class="selected-count" id="selected-count">食材を2個以上選んでね</p>
+    <div class="action-bar">
+      <button class="btn btn-random" onclick="randomSelect()">🎲 ランダム</button>
+      <button class="btn btn-primary" onclick="generateMenu()">🍽️ メニューを作る！</button>
+    </div>
+  </div>
+
+  <!-- ローディング画面 -->
+  <div id="screen-loading" class="screen">
+    <div class="loading">
+      <span class="loading-emoji" id="loading-emoji">🍳</span>
+      <p id="loading-msg">AIが新メニューを考案中…</p>
+      <p class="loading-step" id="loading-step"></p>
+    </div>
+  </div>
+
+  <!-- 結果画面 -->
+  <div id="screen-result" class="screen">
+    <div class="result-card" id="result-card">
+      <div id="result-image-wrap"></div>
+      <div class="result-name" id="result-name"></div>
+      <div class="result-catchphrase" id="result-catchphrase"></div>
+      <div class="result-description" id="result-description"></div>
+      <div class="result-ingredients" id="result-ingredients"></div>
+      <div class="result-footer">🍝 サイゼメニュージェネレーター</div>
+    </div>
+
+    <div class="share-buttons">
+      <button class="share-btn btn-x" onclick="shareToX()">𝕏 でシェア</button>
+      <button class="share-btn btn-instagram" onclick="shareToInstagram()">📸 Instaにコピー</button>
+      <button class="share-btn btn-download" onclick="downloadImage()">⬇️ 画像保存</button>
+    </div>
+
+    <div class="action-bar" style="margin-top: 14px;">
+      <button class="btn btn-secondary" onclick="showSelectScreen()">🔄 もう一度作る</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+const INGREDIENTS = {
+  '🥩 肉': ['若鶏', '牛肉', 'ミラノ風サラミ', 'ベーコン', '生ハム', 'ハンバーグ'],
+  '🦐 魚介': ['エビ', 'イカ', 'アンチョビ', 'ムール貝', 'タラコ'],
+  '🥦 野菜': ['ほうれん草', 'トマト', '玉ねぎ', 'ブロッコリー', 'きのこ', 'なす', 'コーン'],
+  '🧀 チーズ': ['モッツァレラ', 'パルミジャーノ', 'ゴルゴンゾーラ', 'リコッタ'],
+  '🍝 パスタ・炭水化物': ['スパゲッティ', 'リゾット', 'フォカッチャ', 'ピザ生地', 'ニョッキ'],
+  '🍅 ソース・調味料': ['アラビアータ', 'ミートソース', 'オリーブオイル', 'バター', 'ガーリック', '鷹の爪', 'バジルソース'],
+  '✨ その他': ['温玉', 'オリーブ', 'バジル', '黒コショウ', 'ケッパー'],
+};
+
+let selected = new Set();
+let currentResult = null;
+
+function renderIngredients() {
+  const container = document.getElementById('ingredients-container');
+  for (const [category, items] of Object.entries(INGREDIENTS)) {
+    const div = document.createElement('div');
+    div.className = 'category';
+    const grid = document.createElement('div');
+    grid.className = 'ingredients-grid';
+    items.forEach(item => {
+      const chip = document.createElement('div');
+      chip.className = 'ingredient-chip';
+      chip.textContent = item;
+      chip.dataset.item = item;
+      chip.onclick = () => toggleIngredient(item, chip);
+      grid.appendChild(chip);
+    });
+    div.innerHTML = `<div class="category-title">${category}</div>`;
+    div.appendChild(grid);
+    container.appendChild(div);
+  }
+}
+
+function toggleIngredient(item, chip) {
+  if (selected.has(item)) { selected.delete(item); chip.classList.remove('selected'); }
+  else                     { selected.add(item);    chip.classList.add('selected');    }
+  updateCount();
+}
+
+function updateCount() {
+  const n = selected.size;
+  document.getElementById('selected-count').textContent =
+    n === 0 ? '食材を2個以上選んでね' : `${n}個選択中`;
+}
+
+function randomSelect() {
+  selected.clear();
+  document.querySelectorAll('.ingredient-chip.selected').forEach(c => c.classList.remove('selected'));
+  const all = Object.values(INGREDIENTS).flat();
+  const count = 2 + Math.floor(Math.random() * 3);
+  [...all].sort(() => Math.random() - 0.5).slice(0, count).forEach(item => {
+    selected.add(item);
+    const chip = document.querySelector(`[data-item="${item}"]`);
+    if (chip) chip.classList.add('selected');
+  });
+  updateCount();
+}
+
+// ─── ローカルメニュー生成 ─────────────────────────────────
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function generateMenuLocally(ings) {
+  const a = ings[0], b = ings[1] || ings[0];
+
+  const namePatterns = [
+    () => `${a}と${b}の禁断の誘惑`,
+    () => `謎の${a}${b}あえ`,
+    () => `うっかり${a}まみれ${b}添え`,
+    () => `${a}づくし〜${b}の夢〜`,
+    () => `伝説の${a}×${b}コンボ`,
+    () => `${a}が主役の${b}祭り`,
+    () => `なぜか${a}と${b}`,
+    () => `${b}に隠れた${a}の真実`,
+    () => `${a}オン・ザ・${b}`,
+    () => `奇跡の${a}${b}フュージョン`,
+    () => `${a}でびっくり${b}仕立て`,
+    () => `怪しい${a}と${b}のコラボ`,
+  ];
+
+  const catchphrasePatterns = [
+    () => `${a}と${b}、まさかの組み合わせがサイゼを救う`,
+    () => `一口食べたら「え、アリじゃん」ってなる`,
+    () => `サイゼの開発担当が深夜に思いついた一品`,
+    () => `食べたことないのに、なぜか懐かしい`,
+    () => `${a}好きも${b}好きも黙らせる禁断のひと皿`,
+    () => `これを頼む勇気、あなたにはありますか？`,
+    () => `お値段そのまま、なのに何かがおかしい`,
+    () => `サイゼリヤ、ついに本気を出す`,
+    () => `${a}ってこんな使い方あったの!?`,
+    () => `頼んだ後に後悔するやつ（でも美味しい）`,
+  ];
+
+  const descPatterns = [
+    () => `サイゼリヤの厨房で生まれた問題作。${ings.join('と')}を大胆に組み合わせ、「これは料理なのか」という哲学的問いを投げかける一品。食べ始めると止まらないのに、なぜ頼んだのかは最後まで謎のまま。`,
+    () => `${a}の旨みと${b}の存在感がぶつかり合う、ある種のバトル料理。サイゼの良心的なお値段で体験できる非日常。一人で食べるも良し、友達を巻き込むも良し。`,
+    () => `「${a}と${b}って合うの?」と聞かれたら「サイゼで食べてから言え」と答えたい。謎のコンビが生み出す味は、語るより体験するべき境地。リピーター続出（予定）。`,
+    () => `深夜のサイゼで開発担当がひらめいた${a}×${b}の奇跡。${ings.length > 2 ? `さらに${ings.slice(2).join('と')}も加わり、` : ''}一口ごとに「あれ？これ美味しいかも」と困惑が押し寄せてくる。`,
+    () => `${ings.join('・')}を一皿に詰め込んだサイゼリヤの新境地。シェフは「失敗作を出す勇気がある」と言ったが、食べてみると普通に美味しくて拍子抜けする系。`,
+  ];
+
+  const emojiMap = {
+    '若鶏': '🍗', '牛肉': '🥩', 'ミラノ風サラミ': '🍕', 'ベーコン': '🥓', '生ハム': '🍖', 'ハンバーグ': '🍔',
+    'エビ': '🦐', 'イカ': '🦑', 'アンチョビ': '🐟', 'ムール貝': '🦪', 'タラコ': '🍣',
+    'ほうれん草': '🥬', 'トマト': '🍅', '玉ねぎ': '🧅', 'ブロッコリー': '🥦', 'きのこ': '🍄', 'なす': '🍆', 'コーン': '🌽',
+    'モッツァレラ': '🧀', 'パルミジャーノ': '🧀', 'ゴルゴンゾーラ': '🧀', 'リコッタ': '🧀',
+    'スパゲッティ': '🍝', 'リゾット': '🍚', 'フォカッチャ': '🍞', 'ピザ生地': '🍕', 'ニョッキ': '🫓',
+    'アラビアータ': '🌶️', 'ミートソース': '🍝', 'オリーブオイル': '🫒', 'バター': '🧈', 'ガーリック': '🧄', '鷹の爪': '🌶️', 'バジルソース': '🌿',
+    '温玉': '🥚', 'オリーブ': '🫒', 'バジル': '🌿', '黒コショウ': '🫙', 'ケッパー': '🌱',
+  };
+
+  const emojis = ings.slice(0, 4).map(i => emojiMap[i] || '✨');
+  if (emojis.length < 3) emojis.push('🍽️');
+
+  const imageKeywords = ings.map(i => {
+    const en = { '若鶏': 'chicken', '牛肉': 'beef', 'ミラノ風サラミ': 'salami', 'ベーコン': 'bacon', '生ハム': 'prosciutto', 'ハンバーグ': 'hamburger steak',
+      'エビ': 'shrimp', 'イカ': 'squid', 'アンチョビ': 'anchovy', 'ムール貝': 'mussels', 'タラコ': 'cod roe',
+      'ほうれん草': 'spinach', 'トマト': 'tomato', '玉ねぎ': 'onion', 'ブロッコリー': 'broccoli', 'きのこ': 'mushrooms', 'なす': 'eggplant', 'コーン': 'corn',
+      'モッツァレラ': 'mozzarella', 'パルミジャーノ': 'parmesan', 'ゴルゴンゾーラ': 'gorgonzola', 'リコッタ': 'ricotta',
+      'スパゲッティ': 'spaghetti', 'リゾット': 'risotto', 'フォカッチャ': 'focaccia', 'ピザ生地': 'pizza', 'ニョッキ': 'gnocchi',
+      'アラビアータ': 'arrabbiata sauce', 'ミートソース': 'meat sauce', 'オリーブオイル': 'olive oil', 'バター': 'butter', 'ガーリック': 'garlic', '鷹の爪': 'chili pepper', 'バジルソース': 'basil pesto',
+      '温玉': 'soft-boiled egg', 'オリーブ': 'olives', 'バジル': 'basil', '黒コショウ': 'black pepper', 'ケッパー': 'capers' };
+    return en[i] || i;
+  }).join(', ');
+
+  return {
+    name: pick(namePatterns)(),
+    emoji: emojis.join(''),
+    catchphrase: pick(catchphrasePatterns)(),
+    description: pick(descPatterns)(),
+    image_prompt: `A whimsical and slightly absurd Italian restaurant dish featuring ${imageKeywords}, food photography style, colorful plating on a white plate, soft restaurant lighting, appetizing yet chaotic`,
+  };
+}
+
+// ─── メイン生成処理 ───────────────────────────────────────
+async function generateMenu() {
+  if (selected.size < 2) { showToast('食材を2個以上選んでね！'); return; }
+
+  showScreen('loading');
+  setLoading('🎨', '料理イラストを生成中…', 'Powered by Pollinations.ai');
+
+  const ingredientList = Array.from(selected).join('、');
+
+  try {
+    // ── Step 1: ローカル生成（テキスト）──
+    const menuJson = generateMenuLocally(Array.from(selected));
+
+    // ── Step 2: Pollinations.ai 画像生成 ──
+
+    const seed = Math.floor(Math.random() * 99999);
+    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(menuJson.image_prompt)}`
+      + `?width=1024&height=1024&nologo=true&seed=${seed}`;
+
+    // 画像をプリロードして data URL に変換
+    const imageDataUrl = await loadImageAsDataUrl(imageUrl);
+
+    currentResult = {
+      ...menuJson,
+      ingredients: Array.from(selected),
+      imageDataUrl,
+    };
+
+    displayResult(currentResult);
+    showScreen('result');
+
+  } catch (err) {
+    showScreen('select');
+    showToast(`エラー: ${err.message}`);
+  }
+}
+
+function loadImageAsDataUrl(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width  = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/jpeg', 0.92));
+      } catch {
+        resolve(url); // CORS失敗時はURLをそのまま使用
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+function setLoading(emoji, msg, step) {
+  document.getElementById('loading-emoji').textContent = emoji;
+  document.getElementById('loading-msg').textContent   = msg;
+  document.getElementById('loading-step').textContent  = step;
+}
+
+function displayResult(r) {
+  const wrap = document.getElementById('result-image-wrap');
+  if (r.imageDataUrl) {
+    wrap.innerHTML = `<img class="result-image" src="${r.imageDataUrl}" alt="${r.name}">`;
+  } else {
+    wrap.innerHTML = `<div class="result-image-placeholder">${r.emoji}</div>`;
+  }
+  document.getElementById('result-name').textContent        = r.name;
+  document.getElementById('result-catchphrase').textContent = `"${r.catchphrase}"`;
+  document.getElementById('result-description').textContent = r.description;
+  document.getElementById('result-ingredients').innerHTML   =
+    r.ingredients.map(i => `<span class="ingredient-tag">${i}</span>`).join('');
+}
+
+function showSelectScreen() { showScreen('select'); }
+
+// ─── シェア ───────────────────────────────────────────────
+function shareToX() {
+  if (!currentResult) return;
+  const text = `【サイゼリヤ新メニュー案🍝】\n${currentResult.emoji} ${currentResult.name}\n"${currentResult.catchphrase}"\n\n使用食材：${currentResult.ingredients.join('、')}\n\n#サイゼリヤ #サイゼメニュージェネレーター`;
+  window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
+}
+
+function shareToInstagram() {
+  if (!currentResult) return;
+  const text = `【サイゼリヤ新メニュー案🍝】\n${currentResult.emoji} ${currentResult.name}\n\n"${currentResult.catchphrase}"\n\n${currentResult.description}\n\n使用食材：${currentResult.ingredients.join('、')}\n\n#サイゼリヤ #サイゼメニュージェネレーター #サイゼリヤ好き #イタリアン`;
+  navigator.clipboard.writeText(text)
+    .then(()  => showToast('📋 テキストをコピーしました！Instagramに貼り付けてね'))
+    .catch(()  => showToast('コピーに失敗しました'));
+}
+
+async function downloadImage() {
+  if (!currentResult) return;
+  // data URL があればそのまま保存
+  if (currentResult.imageDataUrl && currentResult.imageDataUrl.startsWith('data:')) {
+    const a = document.createElement('a');
+    a.download = `サイゼメニュー_${currentResult.name}.png`;
+    a.href = currentResult.imageDataUrl;
+    a.click();
+    showToast('📥 画像を保存しました！');
+    return;
+  }
+  // フォールバック：カード全体をキャプチャ
+  try {
+    const canvas = await html2canvas(document.getElementById('result-card'), {
+      scale: 2, backgroundColor: '#ffffff', useCORS: true, allowTaint: true,
+    });
+    const a = document.createElement('a');
+    a.download = `サイゼメニュー_${currentResult.name}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    showToast('📥 画像を保存しました！');
+  } catch {
+    showToast('画像の保存に失敗しました');
+  }
+}
+
+// ─── ユーティリティ ───────────────────────────────────────
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(`screen-${name}`).classList.add('active');
+}
+
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+
+renderIngredients();
+</script>
+</body>
+</html>
